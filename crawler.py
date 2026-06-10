@@ -3,6 +3,7 @@ from bs4 import BeautifulSoup
 import json
 import time
 import urllib.parse
+from datetime import datetime
 
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -10,6 +11,40 @@ HEADERS = {
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
     'Connection': 'keep-alive',
 }
+
+def parse_to_timestamp(time_str):
+    now = datetime.now()
+    ts = str(time_str).strip()
+    
+    if 'T' in ts:
+        try:
+            return datetime.fromisoformat(ts.replace('Z', '+00:00')).timestamp()
+        except:
+            pass
+            
+    if ':' in ts and '-' not in ts:
+        parts = ts.split(':')
+        try:
+            if len(parts) == 3:
+                return now.replace(hour=int(parts[0]), minute=int(parts[1]), second=int(parts[2]), microsecond=0).timestamp()
+            elif len(parts) == 2:
+                return now.replace(hour=int(parts[0]), minute=int(parts[1]), second=0, microsecond=0).timestamp()
+        except:
+            pass
+            
+    if '/' in ts or '.' in ts:
+        clean = ts.replace('/', '.').split('.')
+        try:
+            if len(clean) >= 3:
+                y = int(clean[0])
+                m = int(clean[1])
+                d = int(clean[2])
+                if y < 100: y += 2000
+                return datetime(y, m, d).timestamp()
+        except:
+            pass
+            
+    return now.timestamp()
 
 def crawl_eomisae():
     """어미새 크롤링: JSON-LD 구조 및 Fallback HTML 파싱"""
@@ -20,20 +55,25 @@ def crawl_eomisae():
         response.raise_for_status()
         soup = BeautifulSoup(response.text, 'html.parser')
         
-        # 이미지 매핑 (HTML에서 먼저 추출)
+        # 이미지 및 시간 매핑 (HTML에서 먼저 추출)
         image_map = {}
+        time_map = {}
         cards = soup.select('.card_el')
         for card in cards:
             a_tag = card.select_one('h3 a')
             img_tag = card.select_one('img.tmb') or card.select_one('.tmb_wrp img')
-            if a_tag and img_tag:
+            time_tag = card.select_one('.card_content p span:nth-of-type(2)')
+            if a_tag:
                 link = a_tag.get('href', '')
                 if not link.startswith('http'):
                     link = 'https://eomisae.co.kr' + link
-                src = img_tag.get('src', '')
-                if not src.startswith('http'):
-                    src = 'https://eomisae.co.kr' + src
-                image_map[link] = src
+                if img_tag:
+                    src = img_tag.get('src', '')
+                    if not src.startswith('http'):
+                        src = 'https://eomisae.co.kr' + src
+                    image_map[link] = src
+                if time_tag:
+                    time_map[link] = time_tag.text.strip()
 
         # 1. JSON-LD 파싱 (가장 안정적)
         script_tags = soup.find_all('script', type='application/ld+json')
@@ -52,12 +92,14 @@ def crawl_eomisae():
                         
                         # 광고성 게시물 필터링
                         if 'adlink' not in link and title != 'list_adsense':
+                            time_str = time_map.get(link, '최근')
                             results.append({
                                 'site': '어미새',
                                 'title': title,
                                 'url': link,
                                 'image': image_map.get(link, ''),
-                                'time': '최근', 
+                                'time': time_str,
+                                'timestamp': parse_to_timestamp(time_str),
                                 'id': f"eomi_{uid}"
                             })
                 break
@@ -82,6 +124,7 @@ def crawl_eomisae():
                             'url': link,
                             'image': image_map.get(link, ''),
                             'time': time_str,
+                            'timestamp': parse_to_timestamp(time_str),
                             'id': f"eomi_{uid}"
                         })
     except Exception as e:
@@ -153,6 +196,7 @@ def crawl_ppomppu():
                         'url': link,
                         'image': image,
                         'time': time_str,
+                        'timestamp': parse_to_timestamp(time_str),
                         'id': f"ppom_{uid}"
                     })
     except Exception as e:
@@ -205,12 +249,24 @@ def crawl_algumon():
                         if price:
                             name = f"[{price}] {name}"
                             
+                        # 시간 계산
+                        date_created = item_data.get('dateCreated', '')
+                        ts = parse_to_timestamp(date_created)
+                        diff = time.time() - ts
+                        if diff < 3600:
+                            time_str = f"{int(diff/60)}분 전"
+                        elif diff < 86400:
+                            time_str = f"{int(diff/3600)}시간 전"
+                        else:
+                            time_str = datetime.fromtimestamp(ts).strftime('%y.%m.%d')
+                            
                         results.append({
                             'site': '알구몬',
                             'title': name,
                             'url': link,
                             'image': image,
-                            'time': '최근', 
+                            'time': time_str,
+                            'timestamp': ts,
                             'id': f"algu_{uid}"
                         })
                 break
@@ -234,6 +290,7 @@ def crawl_algumon():
                         'url': link,
                         'image': '',
                         'time': '최근',
+                        'timestamp': parse_to_timestamp(''),
                         'id': f"algu_{uid}"
                     })
     except Exception as e:
@@ -252,13 +309,10 @@ def main():
     print("- 알구몬 크롤링 중...")
     algu_deals = crawl_algumon()
     
-    # 3개 사이트의 데이터를 번갈아가며(Interleave) 배치하여 최신글들이 상단에 고루 섞이게 함
-    deals = []
-    max_len = max(len(eomi_deals), len(ppom_deals), len(algu_deals))
-    for i in range(max_len):
-        if i < len(eomi_deals): deals.append(eomi_deals[i])
-        if i < len(ppom_deals): deals.append(ppom_deals[i])
-        if i < len(algu_deals): deals.append(algu_deals[i])
+    deals = eomi_deals + ppom_deals + algu_deals
+    
+    # 시간순 정렬 (최신글이 맨 위로)
+    deals.sort(key=lambda x: x.get('timestamp', 0), reverse=True)
     
     # 중복 제거 (id 기준, 순서 유지)
     seen = set()
@@ -266,6 +320,8 @@ def main():
     for deal in deals:
         if deal['id'] not in seen:
             seen.add(deal['id'])
+            # 프론트엔드 전송 전 timestamp 필드 제거(옵션)
+            deal.pop('timestamp', None)
             final_deals.append(deal)
     
     # 출력 파일 저장

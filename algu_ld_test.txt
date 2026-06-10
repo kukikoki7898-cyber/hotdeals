@@ -1,0 +1,36 @@
+{
+  "@type": "ListItem",
+  "position": 1,
+  "url": "https://www.algumon.com/n/deal/990459",
+  "item": {
+    "@type": "CreativeWork",
+    "name": "ì¼ë¹í´ë¼ì¸ ì¤í¬ì¸  26ss ì¤ ë°ë°ì§",
+    "url": "https://www.algumon.com/n/deal/990459",
+    "mainEntityOfPage": "https://www.algumon.com/n/deal/990459",
+    "commentCount": 0,
+    "interactionStatistic": [
+      {
+        "@type": "InteractionCounter",
+        "interactionService": {
+          "@type": "WebSite",
+          "name": "ìêµ¬ëª¬",
+          "url": "https://www.algumon.com/n"
+        },
+        "interactionType": "https://schema.org/WantAction",
+        "userInteractionCount": 0
+      },
+      {
+        "@type": "InteractionCounter",
+        "interactionService": {
+          "@type": "WebSite",
+          "name": "ìêµ¬ëª¬",
+          "url": "https://www.algumon.com/n"
+        },
+        "interactionType": "https://schema.org/CommentAction",
+        "userInteractionCount": 0
+      }
+    ],
+    "image": "https://cdn.algumon.com/image-v2/deal/852501780465623046.jpeg?d=200x200",
+    "dateCreated": "2026-06-10T19:57:46.3013+09:00"
+  }
+}
