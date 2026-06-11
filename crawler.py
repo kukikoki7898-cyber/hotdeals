@@ -3,7 +3,10 @@ from bs4 import BeautifulSoup
 import json
 import time
 import urllib.parse
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
+
+# 한국 시간대(KST) 설정
+KST = timezone(timedelta(hours=9))
 
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -13,7 +16,7 @@ HEADERS = {
 }
 
 def parse_to_timestamp(time_str):
-    now = datetime.now()
+    now = datetime.now(KST)
     ts = str(time_str).strip()
     
     if 'T' in ts:
@@ -40,7 +43,7 @@ def parse_to_timestamp(time_str):
                 m = int(clean[1])
                 d = int(clean[2])
                 if y < 100: y += 2000
-                return datetime(y, m, d).timestamp()
+                return datetime(y, m, d, tzinfo=KST).timestamp()
         except:
             pass
             
@@ -258,7 +261,7 @@ def crawl_algumon():
                         elif diff < 86400:
                             time_str = f"{int(diff/3600)}시간 전"
                         else:
-                            time_str = datetime.fromtimestamp(ts).strftime('%y.%m.%d')
+                            time_str = datetime.fromtimestamp(ts, tz=KST).strftime('%y.%m.%d')
                             
                         results.append({
                             'site': '알구몬',
